@@ -22,6 +22,16 @@ const turfSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    lat: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    lng: {
+      type: String,
+      required: true,
+      trim: true,
+    },
     price: {
       type: Number,
       required: true,
