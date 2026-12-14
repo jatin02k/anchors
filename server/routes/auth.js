@@ -55,7 +55,7 @@ router.post("/signup", async (req, res) => {
     if (error?.code === 11000) {
       return res.status(409).json({ message: "An account with this email already exists" });
     }
-    console.error("Signup failed:", error);
+    console.error("Signup failed:", error.name || "request error", error.code || "");
     return res.status(500).json({ message: "Unable to create account" });
   }
 });
@@ -80,7 +80,7 @@ router.post("/login", async (req, res) => {
     const token = createToken(user._id, secret);
     return res.json({ token, user: publicUser(user) });
   } catch (error) {
-    console.error("Login failed:", error);
+    console.error("Login failed:", error.name || "request error", error.code || "");
     return res.status(500).json({ message: "Unable to log in" });
   }
 });

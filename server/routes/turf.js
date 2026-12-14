@@ -68,15 +68,17 @@ function turfFields(body) {
   };
 }
 
+function isGeocodeError(error) {
+  return /geocod|GEOAPIFY|timeout/i.test(error.message || "");
+}
+
 router.post("/", requireAuth, async (req, res) => {
   try {
     const fields = turfFields(req.body);
-    if (fields.lat == null || fields.lng == null) {
-      const location = await geocodeAddress(fields.address);
-      if (!location) return res.status(400).json({ message: "Address could not be located" });
-      fields.lat = location.lat;
-      fields.lng = location.lng;
-    }
+    const location = await geocodeAddress(fields.address);
+    if (!location) return res.status(400).json({ message: "Address could not be located" });
+    fields.lat = location.lat;
+    fields.lng = location.lng;
 
     const turf = await Turf.create({ ...fields, ownerId: req.user.id });
     return res.status(201).json(turf);
@@ -84,13 +86,26 @@ router.post("/", requireAuth, async (req, res) => {
     if (error.name === "ValidationError" || error.name === "CastError") {
       return res.status(400).json({ message: error.message });
     }
-    return res.status(500).json({ message: error.message });
+    console.error("Turf creation failed:", error.name || "request error");
+    return res.status(isGeocodeError(error) ? 502 : 500)
+      .json({ message: isGeocodeError(error) ? "Address lookup failed. Please check the address and try again." : "Unable to create turf" });
   }
 });
 
 router.put("/:id", requireAuth, async (req, res) => {
   try {
     const fields = turfFields(req.body);
+    const current = await Turf.findOne({ _id: req.params.id, ownerId: req.user.id });
+    if (!current) return res.status(404).json({ message: "Turf not found" });
+    if (fields.address && fields.address !== current.address) {
+      const location = await geocodeAddress(fields.address);
+      if (!location) return res.status(400).json({ message: "Address could not be located" });
+      fields.lat = location.lat;
+      fields.lng = location.lng;
+    } else {
+      fields.lat = current.lat;
+      fields.lng = current.lng;
+    }
     const turf = await Turf.findOneAndUpdate(
       { _id: req.params.id, ownerId: req.user.id },
       { $set: fields },
@@ -102,7 +117,9 @@ router.put("/:id", requireAuth, async (req, res) => {
     if (error.name === "ValidationError" || error.name === "CastError") {
       return res.status(400).json({ message: error.message });
     }
-    return res.status(500).json({ message: error.message });
+    console.error("Turf update failed:", error.name || "request error");
+    return res.status(isGeocodeError(error) ? 502 : 500)
+      .json({ message: isGeocodeError(error) ? "Address lookup failed. Please check the address and try again." : "Unable to update turf" });
   }
 });
 

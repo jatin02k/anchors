@@ -16,10 +16,19 @@ app.use(express.json());
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' });
 });
+app.use('/api', async (_req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error('Database unavailable:', error.name || 'connection error');
+    res.status(503).json({ message: 'Database is temporarily unavailable. Please try again.' });
+  }
+});
 app.use('/api/auth', authRoutes);
 app.use('/api/turfs', turfRoutes);
 app.use('/api/turf', turfRoutes);
 app.use('/api/bookings', bookingRoutes);
 
 app.listen(port, () => console.log(`API listening at http://localhost:${port}`));
-connectDB().catch((error) => console.error('MongoDB connection failed:', error.message));
+connectDB().catch((error) => console.error('MongoDB connection failed:', error.name || 'connection error'));

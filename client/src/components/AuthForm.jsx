@@ -6,11 +6,13 @@ export default function AuthForm() {
   const [signup, setSignup] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   async function submit(event) {
     event.preventDefault();
     setError("");
+    setLoading(true);
     try {
       const result = await api(`/api/auth/${signup ? "signup" : "login"}`, {
         method: "POST",
@@ -21,6 +23,8 @@ export default function AuthForm() {
       navigate("/dashboard", { replace: true });
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -33,8 +37,8 @@ export default function AuthForm() {
         <label className="block text-sm">Email<input className={field} type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
         <label className="block text-sm">Password<input className={field} type="password" minLength="8" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
         {error && <p className="text-sm text-red-700">{error}</p>}
-        <button className="w-full rounded-lg bg-emerald-700 py-2.5 font-semibold text-white hover:bg-emerald-800">{signup ? "Sign up" : "Log in"}</button>
-        <button type="button" className="w-full text-sm text-emerald-800" onClick={() => { setSignup(!signup); setError(""); }}>{signup ? "Already have an account? Log in" : "New here? Create an account"}</button>
+        <button disabled={loading} className="w-full rounded-lg bg-emerald-700 py-2.5 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60">{loading ? (signup ? "Signing up…" : "Logging in…") : (signup ? "Sign up" : "Log in")}</button>
+        <button type="button" disabled={loading} className="w-full text-sm text-emerald-800 disabled:opacity-60" onClick={() => { setSignup(!signup); setError(""); }}>{signup ? "Already have an account? Log in" : "New here? Create an account"}</button>
       </form>
     </main>
   );
