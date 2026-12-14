@@ -12,6 +12,9 @@ app.use(express.json());
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' });
 });
+app.use('api/auth', authRoutes);
+app.use('api/turfs', turfRoutes);
+app.use('api/bookings', bookingRoutes);
 
 
 connectDB().then(() => {

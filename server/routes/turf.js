@@ -2,29 +2,46 @@ import { Router } from "express";
 
 const router = Router();
 
+export async function geocodeAddress(params) {
+  const address = typeof params === "string" ? params.trim() : params?.address?.trim();
+  if (!address) {
+    throw new Error("An address is required for geocoding");
+  }
 
-async function geocodeAddress(params) {
-    const geoApikey = process.env.GEOAPIFY_API_KEY;
-    if(!geoApikey){
-        throw new Error("Missing GEOAPIFY_API_KEY");
-    }
-    const url = 'https://api.geoapify.com/v1/geocode/search?text=38%20Upper%20Montagu%20Street%2C%20Westminster%20W1H%201LJ%2C%20United%20Kingdom&apiKey=ac52b80fd1a5445f9ac3f338e5ceef0e'
+  const geoApiKey = process.env.GEOAPIFY_API_KEY;
+  if (!geoApiKey) {
+    throw new Error("Missing GEOAPIFY_API_KEY");
+  }
 
-    const response = await fetch(url, {signal: AbortSignal.timeout(5000)});
-    if (!response.ok){
-        throw new Error("GeoAPIFY request failed");
-    }
-    const data = await response.json();
+  const url = new URL("https://api.geoapify.com/v1/geocode/search");
+  url.searchParams.set("text", address);
+  url.searchParams.set("limit", "1");
 
-    const feature = data?.features?.[0];
-    
-    const lat = feature.lat?? feature.geometry?.coordinates?.[1]
+  const response = await fetch(url, {
+    headers: { "x-api-key": geoApiKey },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) {
+    throw new Error(`Geoapify geocoding failed (${response.status})`);
+  }
 
-    const lng = feature.lon?? feature.geometry?.coordinates?.[0]
+  const data = await response.json();
+  const feature = data?.features?.[0];
+  const properties = feature?.properties;
+  const [geometryLon, geometryLat] = feature?.geometry?.coordinates ?? [];
+  const lat = properties?.lat ?? geometryLat;
+  const lng = properties?.lon ?? geometryLon;
 
-    if( typeof lat !=='number' || typeof lng !=="number"){
-        return null;
-    }
+  if (typeof lat !== "number" || typeof lng !== "number") {
+    return null;
+  }
 
-    return {lat,lng};
+  return {
+    lat,
+    lng,
+    formatted: properties.formatted ?? null,
+    properties,
+  };
 }
+
+export default router;
