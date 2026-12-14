@@ -1,20 +1,11 @@
 import mongoose from 'mongoose';
 
+export async function connectDB() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) throw new Error('MONGODB_URI is not set');
+  if (mongoose.connection.readyState === 1) return mongoose.connection;
 
-let isConnected = false;
-export async function connectDB(params) {
-    if (isConnected) return;
-
-    const url = process.env.MONGODB_URI;
-    if(!url){
-        throw new Error("Invalid/Missing MongoDB URI");
-    }
-    
-    try {
-    const conn = await mongoose.connect(process.env.MONGO_URI);
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error(`Error: ${error.message}`);
-    process.exit(1);
-  }
+  const connection = await mongoose.connect(uri);
+  console.log(`MongoDB connected: ${connection.connection.host}`);
+  return connection.connection;
 }

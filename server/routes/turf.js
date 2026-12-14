@@ -1,6 +1,17 @@
 import { Router } from "express";
+import { Turf } from "../models/turf.js";
+import { requireAuth } from "../middleware/auth.js";
 
 const router = Router();
+
+router.get("/", async (_req, res) => {
+  try {
+    const turfs = await Turf.find().sort({ createdAt: -1 });
+    return res.json(turfs);
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+});
 
 export async function geocodeAddress(params) {
   const address = typeof params === "string" ? params.trim() : params?.address?.trim();
@@ -43,5 +54,56 @@ export async function geocodeAddress(params) {
     properties,
   };
 }
+
+function turfFields(body) {
+  return {
+    name: body.name,
+    sport: body.sport,
+    address: body.address,
+    lat: body.lat,
+    lng: body.lng,
+    price: body.price,
+    openingHour: body.openingHour,
+    closingHour: body.closingHour,
+  };
+}
+
+router.post("/", requireAuth, async (req, res) => {
+  try {
+    const fields = turfFields(req.body);
+    if (fields.lat == null || fields.lng == null) {
+      const location = await geocodeAddress(fields.address);
+      if (!location) return res.status(400).json({ message: "Address could not be located" });
+      fields.lat = location.lat;
+      fields.lng = location.lng;
+    }
+
+    const turf = await Turf.create({ ...fields, ownerId: req.user.id });
+    return res.status(201).json(turf);
+  } catch (error) {
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({ message: error.message });
+    }
+    return res.status(500).json({ message: error.message });
+  }
+});
+
+router.put("/:id", requireAuth, async (req, res) => {
+  try {
+    const fields = turfFields(req.body);
+    const turf = await Turf.findOneAndUpdate(
+      { _id: req.params.id, ownerId: req.user.id },
+      { $set: fields },
+      { new: true, runValidators: true },
+    );
+    if (!turf) return res.status(404).json({ message: "Turf not found" });
+    return res.json(turf);
+  } catch (error) {
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({ message: error.message });
+    }
+    return res.status(500).json({ message: error.message });
+  }
+});
 
 export default router;

@@ -21,13 +21,14 @@ router.get("/slots", async (req, res) => {
 
     const confirmed = await Booking.find({ turfId, date, status: "confirmed" });
     const bookedSet = new Set(confirmed.map((booking) => booking.startHour));
-    const rainMap = await getHourRainMap({
-      latitude: Number(turf.lat),
-      longitude: Number(turf.lng),
-      date,
-    });
+    let rainMap;
+    try {
+      rainMap = await getHourRainMap({ latitude: turf.lat, longitude: turf.lng, date });
+    } catch {
+      rainMap = { hourly: [] };
+    }
     const rainByHour = new Map(
-      rainMap.hourly.map((hour) => [Number(hour.time.slice(11, 13)), hour]),
+      (rainMap.hourly || []).map((hour) => [Number(hour.time.slice(11, 13)), hour]),
     );
 
     const slots = [];
@@ -85,6 +86,18 @@ router.post("/", requireAuth, async (req, res) => {
     if (error.name === "ValidationError" || error.name === "CastError") {
       return res.status(400).json({ message: error.message });
     }
+    return res.status(500).json({ message: error.message });
+  }
+});
+
+// GET /api/bookings/mine
+router.get("/mine", requireAuth, async (req, res) => {
+  try {
+    const bookings = await Booking.find({ ownerId: req.user.id })
+      .populate("turfId", "name address")
+      .sort({ date: 1, startHour: 1 });
+    return res.json(bookings);
+  } catch (error) {
     return res.status(500).json({ message: error.message });
   }
 });
