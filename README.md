@@ -1,4 +1,4 @@
-# MERN starter
+# turf up
 
 Minimal React + Vite + Tailwind CSS client and Express + MongoDB (Mongoose) API.
 
